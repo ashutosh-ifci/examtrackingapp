@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Package extends Model
 {
     public $fillable = [
-        'tracking_number','route_id','status_id'
+        'tracking_number','route_id','status_id','qr_code'
     ];
 
     public function status()

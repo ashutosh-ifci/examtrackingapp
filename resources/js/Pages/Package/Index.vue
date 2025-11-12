@@ -24,6 +24,11 @@ const form = ref({
     route_id: ''
 });
 
+const showQrModal = ref(false);
+const selectedPackage = ref(null);
+const qrCodeUrl = ref('');
+
+
 const submitForm = () => {
     router.post(`/package/managePackage/store`, form.value, {
         onSuccess: () => {
@@ -40,6 +45,16 @@ const submitForm = () => {
         }
 
     })
+};
+
+const showQrCode = (pkg) => {
+    selectedPackage.value = pkg;
+    qrCodeUrl.value = `generateQrCode/${pkg.id}`;
+    showQrModal.value = true;
+};
+
+const downloadQrCode = (pkg) => {
+    window.open(`generateQrCode/${pkg.id}/download`, '_blank');
 };
 
 </script>
@@ -136,6 +151,10 @@ const submitForm = () => {
                                     <th
                                         class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                         Package created at</th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Action</th>
+
                                 </tr>
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-200">
@@ -147,6 +166,11 @@ const submitForm = () => {
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ pkg.created_at }}
                                     </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                        <button @click="showQrCode(pkg)" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+                                            Show QR
+                                        </button>
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -154,6 +178,31 @@ const submitForm = () => {
                 </div>
             </div>
         </div>
+
+        <!-- QR Code modal -->
+        <div v-if="showQrModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+            <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                <div class="mt-3 text-center">
+                    <h3 class="text-lg font-medium text-gray-900 mb-4">
+                        QR Code for {{ selectedPackage?.tracking_number }}
+                    </h3>
+                    <div class="flex justify-center mb-4">
+                        <img :src="qrCodeUrl" alt="QR code" class="max-w-full h-auto" >
+                    </div>
+                    <div class="flex gap-2 justify-center">
+                                <button @click="downloadQrCode(selectedPackage)"
+                                class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded"
+                                >
+                                Download
+                            </button>
+                        </div>
+                    <button @click="showQrModal = false" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+
     </AuthenticatedLayout>
 
 </template>

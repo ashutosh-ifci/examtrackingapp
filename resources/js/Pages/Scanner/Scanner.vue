@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
-import { ref, onMounted, onBeforeMount } from 'vue';
+import { Head, router } from '@inertiajs/vue3';
+import { ref, onMounted, onUnmounted } from 'vue';
 
 let qrCodeScanner = null;
 let geolocationWatchId = null;
@@ -14,110 +14,119 @@ const apiResultVisible = ref(false);
 const scannedText = ref('');
 const apiResultContent = ref('');
 const scannerVisible = ref(false);
-const page = usePage();
+
+
+const startLocationTracking = () => {
+    if (!navigator.geolocation) {
+        alert('Geolocation is not supported by this browser');
+        return false;
+    }
+
+    const options = {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+    };
+
+    geolocationWatchId = navigator.geolocation.watchPosition(
+        (position) => {
+            const { latitude, longitude, accuracy } = position.coords;
+            currentLocation.value = { latitude, longitude, accuracy };
+            console.log(`Location: ${latitude}, ${longitude} , Accuracy: ${accuracy}`);
+        }, (error) => {
+            let message = 'Location access required: ';
+            switch(error.code) {
+                case error.PERMISSION_DENIED:
+                    message += 'Permission denied. Please enable location in browser settings';
+                    break;
+                case error.POSITION_UNAVAILABLE:
+                    message += 'Position unavailable. Please check GPS.';
+                    break;
+                case error.TIMEOUT:
+                    message += 'Request timeout. Please try again';
+                    break;
+            }
+            alert(message);
+        }, options
+    );
+    return true;
+};
+
+const stopLocationTracking = () => {
+    if(geolocationWatchId) {
+        navigator.geolocation.clearWatch(geolocationWatchId);
+        geolocationWatchId = null;
+    }
+};
+
+const startCamera = () => {
+    scannerVisible.value = true;
+
+    setTimeout(() => {
+       qrCodeScanner = new Html5QrcodeScanner("reader", {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+        rememberLastUsedCamera: true
+       }); 
+
+       qrCodeScanner.render(onScanSuccess, onScanFailure);
+
+    }, 500);
+};
+
+const stopCamera = () => {
+    const readerDiv = document.getElementById('reader');
+    if(readerDiv) {
+        const videos = readerDiv.querySelectorAll('video');
+        videos.forEach(video => {
+            if(video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+        });
+
+        readerDiv.innerHTML = '';
+    }
+
+    if(qrCodeScanner) {
+        try {
+            qrCodeScanner.clear();
+            qrCodeScanner = null;
+        } catch(err) {
+            console.log('Error clearing scanner', err);
+            qrCodeScanner = null;
+        }
+    }
+    scannerVisible.value = false;
+};
+
+// main scanner function
 
 const startScanner = () => {
-
     resultVisible.value = false;
-    apiResultVisible.value = false;
     scannedCode.value = '';
 
-    if (navigator.geolocation) {
-        const options = {
-            enableHighAccuracy: true,
-            timeout: 15000,
-            maximumAge: 0
-        };
-
-        geolocationWatchId = navigator.geolocation.watchPosition(
-            function (position) {
-                const { latitude, longitude, accuracy } = position.coords;
-                console.log(`Location: ${latitude}, ${longitude}`);
-                console.log(`Accuracy: ${accuracy} meters`);
-
-                currentLocation.value = {
-                    latitude: latitude,
-                    longitude: longitude,
-                    accuracy: accuracy
-                };
-
-                // if (accuracy > 100) {
-                //     alert(`Location accuracy is low (${accuracy}m). Please move to an open area for better GPS signal.`);
-                //     return;
-                // }
-
-                scannerVisible.value = true;
-
-                setTimeout(() => {
-                    qrCodeScanner = new Html5QrcodeScanner(
-                        "reader", {
-                        fps: 10,
-                        qrbox: { width: 250, height: 250 },
-                        rememberLastUsedCamera: true,
-                    }
-                    );
-
-                    qrCodeScanner.render(onScanSuccess, onScanFailure);
-                    startBtnDisabled.value = true;
-                    stopBtnDisabled.value = false;
-                }, 100);
-            },
-            function (error) {
-                let message = 'Location access required: ';
-                switch (error.code) {
-                    case error.PERMISSION_DENIED:
-                        message += 'Permission denied. Please enable location in browser settings.';
-                        break;
-                    case error.POSITION_UNAVAILABLE:
-                        message += 'Position unavailable. Please check GPS/network.';
-                        break;
-                    case error.TIMEOUT:
-                        message += 'Request timeout. Please try again.';
-                        break;
-                }
-                alert(message);
-            },
-            options
-        );
-    } else {
-        alert('Geolocation is not supported by this browser.');
+    if(startLocationTracking()) {
+        startCamera();
+        startBtnDisabled.value = true;
+        stopBtnDisabled.value = false;
     }
 };
 
 
 const stopScanner = () => {
-
-    if (geolocationWatchId) {
-        navigator.geolocation.clearWatch(geolocationWatchId);
-        geolocationWatchId = null;
-    }
-
-    if (qrCodeScanner) {
-        qrCodeScanner.clear().then(() => {
-            qrCodeScanner = null;
-            scannerVisible.value = false;
-        }).catch(err => {
-            console.log('failed to clear scanner', err);
-            scannerVisible.value = false;
-        }).finally(() => {
-            scannerVisible.value = false;
-            startBtnDisabled.value = false;
-            stopBtnDisabled.value = true;
-        });
-    } else {
-        scannerVisible.value = false;
-        startBtnDisabled.value = false;
-        stopBtnDisabled.value = true;
-    }
-
+    stopLocationTracking();
+    stopCamera();
     startBtnDisabled.value = false;
     stopBtnDisabled.value = true;
 };
 
+
+
 const onScanSuccess = (decodedText, decodedResult) => {
     scannedCode.value = decodedText;
     scannedText.value = decodedText;
-    stopScanner();
+    stopCamera();
 
     setTimeout(() => {
         resultVisible.value = true;
@@ -126,7 +135,7 @@ const onScanSuccess = (decodedText, decodedResult) => {
 };
 
 const onScanFailure = (error) => {
-    console.error(error);
+    // console.error(error);
 };
 
 const submitScan = () => {
@@ -160,15 +169,18 @@ onMounted(() => {
     const script = document.createElement('script');
     script.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
     document.head.appendChild(script);
+
+    window.addEventListener('beforeunload', stopScanner);
 });
 
-onBeforeMount(() => {
+onUnmounted(() => {
     console.log('Component unmounting - cleaning up scanner');
-    stopScanner();
+    stopCamera();
+
+    window.addEventListener('beforeunload', stopScanner);
 });
 
 router.on('start', () => {
-    console.log('Navigation starting - cleaning up scanner');
     stopScanner();
 });
 

@@ -44,6 +44,8 @@ Route::middleware('auth')->group(function () {
         Route::get('index', [PackageController::class, 'index'])->name('index');
         Route::post('store', [PackageController::class, 'store'])->name('store');
         Route::match(['get','post'],'trackPackage', [PackageController::class , 'trackPackage'])->name('trackPackage');
+        Route::get('generateQrCode/{id}', [PackageController::class, 'generateQrCode'])->name('generateQrCode');
+        Route::get('generateQrCode/{id}/download', [PackageController::class, 'generateQrCodeDownload'])->name('generateQrCodeDownload');
     });
     
     Route::group([

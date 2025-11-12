@@ -18,6 +18,8 @@ class QRController extends Controller
 
     public function processQrCode(Request $request)
     {
+        // return $request->all();
+
         $validated = $request->validate([
             'trackingNumber' => 'required',
             'latitude' => 'required',
@@ -38,7 +40,7 @@ class QRController extends Controller
                 [
                     $validated['latitude'],
                     $validated['longitude'],
-                    0.1
+                    1
                 ]
             );
 
